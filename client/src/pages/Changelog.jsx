@@ -29,6 +29,7 @@ function Changelog() {
               "Fixed audio trimming edge cases, missing duration crashes, and postprocessor ordering",
               "Fixed CORS configuration, input validation, error handling, and temp directory collisions",
               "Finally fixed the Supabase download counter being publically editable",
+              "Scaled down deployment to match shrinking user base",
               "Fixed a few client memory leaks",
             ]}
           />

@@ -104,8 +104,6 @@ function LinkInput(props) {
     import.meta.env.VITE_m6,
     import.meta.env.VITE_m7,
     import.meta.env.VITE_m8,
-    import.meta.env.VITE_m9,
-    import.meta.env.VITE_m0,
   ];
   const fetchURL = fetchMachineURLS[fetchMachineID];
   const [link, setLink] = useState("");
