@@ -11,9 +11,12 @@ import uuid
 from urllib.parse import urljoin, urlparse
 
 import yt_dlp
+from yt_dlp.networking.impersonate import ImpersonateTarget
 from yt_dlp.utils import download_range_func
 
 logger = logging.getLogger(__name__)
+
+BANDCAMP_IMPERSONATE_TARGET = ImpersonateTarget.from_str("firefox")
 
 ALLOWED_EXTRACTORS = [
     "soundcloud",
@@ -225,8 +228,15 @@ def validate_timecodes(start_time, end_time, duration, require_trim=False):
     return ERR_OK, end_time
 
 
-def _build_base_ydl_opts(job_dir):
-    return {
+def _is_bandcamp_url(url):
+    if not url:
+        return False
+    host = (urlparse(url).hostname or "").lower()
+    return host == "bandcamp.com" or host.endswith(".bandcamp.com")
+
+
+def _build_base_ydl_opts(job_dir, link=None):
+    opts = {
         "outtmpl": os.path.join(job_dir, "%(title).150s.%(ext)s"),
         "format": "mp3/bestaudio/best",
         "noplaylist": True,
@@ -237,6 +247,9 @@ def _build_base_ydl_opts(job_dir):
         "cookiefile": os.path.join(job_dir, "cookies.txt"),
         "socket_timeout": 30,
     }
+    if _is_bandcamp_url(link):
+        opts["impersonate"] = BANDCAMP_IMPERSONATE_TARGET
+    return opts
 
 
 def _classify_error(exc):
@@ -292,7 +305,7 @@ def get_info(link, startTime, endTime, audio_format):
     job_dir = get_job_dir(job_id)
     os.makedirs(job_dir, exist_ok=False)
 
-    ydl_opts = _build_base_ydl_opts(job_dir)
+    ydl_opts = _build_base_ydl_opts(job_dir, link=link)
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             result = ydl.extract_info(link, download=False)
@@ -390,7 +403,7 @@ def download_video(
         postprocessors.append({"key": "FFmpegMetadata", "add_metadata": True})
         postprocessors.append({"key": "EmbedThumbnail"})
 
-    ydl_opts = _build_base_ydl_opts(job_dir)
+    ydl_opts = _build_base_ydl_opts(job_dir, link=link)
     ydl_opts["postprocessors"] = postprocessors
     if metadata:
         ydl_opts["writethumbnail"] = True
