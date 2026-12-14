@@ -158,7 +158,9 @@ function LinkInput(props) {
   const isDesktop = useMediaQuery("(min-width: 640px)");
   const [selectedQuality, setSelectedQuality] = useState(() => {
     const saved = localStorage.getItem("selectedQuality");
-    return saved || "128";
+    if (qualities.some((q) => q.value === saved)) return saved;
+    if (saved && parseInt(saved, 10) > 256) return "256";
+    return "128";
   });
   const [downloadCount, setDownloadCount] = useState(() => {
     const saved = localStorage.getItem("downloadCount");
@@ -166,9 +168,10 @@ function LinkInput(props) {
     else return 0;
   });
   const [openDonate, setOpenDonate] = useState(false);
-  const baseFetchURL = import.meta.env.PROD
+  const rawBaseFetchURL = import.meta.env.PROD
     ? fetchURL
     : import.meta.env.VITE_dev_url;
+  const baseFetchURL = rawBaseFetchURL ? rawBaseFetchURL.replace(/\/+$/, "") : "";
   // const baseFetchURL = fetchURL;
   const inputContainer = useRef();
   const settingsButton = useRef();

@@ -160,19 +160,27 @@ def download():
         or quality is None
         or str(quality) not in youtube.ALLOWED_QUALITIES
     ):
+        logger.warning("Rejected /api/download invalid quality: %r", quality)
         return jsonify({"error": "Error: Invalid audio quality."}), 400
 
     audio_format = data.get("format")
     if not isinstance(audio_format, str) or audio_format not in youtube.ALLOWED_FORMATS:
+        logger.warning("Rejected /api/download invalid format: %r", audio_format)
         return jsonify({"error": "Error: Invalid audio format."}), 400
 
     rand_id = data.get("randID")
     if not youtube.is_valid_job_id(rand_id):
+        logger.warning("Rejected /api/download invalid session ID: %r", rand_id)
         return jsonify({"error": "Error: Invalid download session ID."}), 400
 
     start_time = _parse_timecode(data.get("startTime", 0))
     end_time = _parse_timecode(data.get("endTime", 0))
     if start_time is None or end_time is None:
+        logger.warning(
+            "Rejected /api/download invalid timecodes: start=%r end=%r",
+            data.get("startTime"),
+            data.get("endTime"),
+        )
         return jsonify({"error": "Error: Your specified timecodes are invalid!"}), 400
 
     metadata = bool(data.get("metadata", False))

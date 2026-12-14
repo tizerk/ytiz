@@ -350,6 +350,7 @@ def download_video(
 
     info_path = os.path.join(job_dir, "info.json")
     if not os.path.isfile(info_path):
+        logger.warning("Missing cached info.json for job %s (possible multi-machine mismatch)", job_id)
         return ERR_INVALID_OPTION, ""
 
     try:
