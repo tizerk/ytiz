@@ -7,40 +7,31 @@ function Home(props) {
   const [animate, setAnimate] = useState(false);
   const [formattedDLCount, setFormattedDLCount] = useState("");
   const [dlFetchError, setDLFetchError] = useState(false);
-  useEffect(() => {
-    async function getCount() {
-      const { data, error } = await supabase
-        .from("Downloads")
-        .select()
-        .single();
-      if (error) {
-        console.log(error);
-        setDLFetchError(true);
-      }
-      let count = data["count"];
-      count = count.toLocaleString();
-      setFormattedDLCount(count);
+  const fetchCount = async () => {
+    if (!supabase) {
+      setDLFetchError(true);
+      return;
     }
-    getCount();
+    const { data, error } = await supabase
+      .from("Downloads")
+      .select("count")
+      .single();
+    if (error || !data || typeof data.count !== "number") {
+      if (error) console.log(error);
+      setDLFetchError(true);
+      return;
+    }
+    setDLFetchError(false);
+    setFormattedDLCount(data.count.toLocaleString());
+  };
+  useEffect(() => {
+    fetchCount();
   }, []);
   const handleCallback = (download) => {
     if (download) setAnimate(true);
     else {
       setAnimate(false);
-      async function getCount() {
-        const { data, error } = await supabase
-          .from("Downloads")
-          .select()
-          .single();
-        if (error) {
-          console.log(error);
-          setDLFetchError(true);
-        }
-        let count = data["count"];
-        count = count.toLocaleString();
-        setFormattedDLCount(count);
-      }
-      getCount();
+      fetchCount();
     }
   };
   const variants = {
@@ -88,7 +79,7 @@ function Home(props) {
         downloadCallback={handleCallback}
         cumulativeDLCount={formattedDLCount}
       />
-      {!dlFetchError && (
+      {!dlFetchError && formattedDLCount && (
         <div className="absolute bottom-8 select-none text-lg font-semibold text-text opacity-50">
           <p className="text-center">{formattedDLCount} Files Downloaded!</p>
         </div>

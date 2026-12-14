@@ -8,17 +8,18 @@ import { useRef, useEffect } from "react";
 
 function NavMenu(props) {
   const NavBar = useRef();
-  const applyOverlayMask = (e) => {
-    const x = e.pageX - NavBar.current.offsetLeft;
-    const y = e.pageY - NavBar.current.offsetTop;
-    document
-      .querySelector("#navmenu")
-      .setAttribute("style", `--NavBarX: ${x}px; --NavBarY: ${y}px;`);
-  };
   useEffect(() => {
-    document.body.addEventListener("pointermove", (e) => {
-      applyOverlayMask(e);
-    });
+    const applyOverlayMask = (e) => {
+      if (!NavBar.current) return;
+      const x = e.pageX - NavBar.current.offsetLeft;
+      const y = e.pageY - NavBar.current.offsetTop;
+      NavBar.current.style.setProperty("--NavBarX", `${x}px`);
+      NavBar.current.style.setProperty("--NavBarY", `${y}px`);
+    };
+    document.body.addEventListener("pointermove", applyOverlayMask);
+    return () => {
+      document.body.removeEventListener("pointermove", applyOverlayMask);
+    };
   }, []);
   return (
     <NavigationMenu

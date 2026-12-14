@@ -172,41 +172,38 @@ function LinkInput(props) {
     ? fetchURL
     : import.meta.env.VITE_dev_url;
   // const baseFetchURL = fetchURL;
-  const cumulativeDLCount = props.cumulativeDLCount;
   const inputContainer = useRef();
   const settingsButton = useRef();
   const settingsDialog = useRef();
-  const applyOverlayMask = (e) => {
-    const documentTarget = e.currentTarget;
-    let x = 0;
-    let y = 0;
-    let buttonX = 0;
-    let buttonY = 0;
-    if (inputContainer.current) {
-      x = e.pageX - inputContainer.current.offsetLeft;
-      y = e.pageY - inputContainer.current.offsetTop;
-
-      buttonX = e.pageX - settingsButton.current.offsetLeft;
-      buttonY = e.pageY - settingsButton.current.offsetTop;
-    }
-
-    let settingsX = 0;
-    let settingsY = 0;
-    if (settingsDialog.current) {
-      settingsX = e.pageX - settingsDialog.current.offsetLeft + 160;
-      settingsY = e.pageY - settingsDialog.current.offsetTop + 260;
-    }
-
-    documentTarget.setAttribute(
-      "style",
-      `--x: ${x}px; --y: ${y}px; --buttonX: ${buttonX}px; --buttonY: ${buttonY}px; --settingsX: ${settingsX}px; --settingsY: ${settingsY}px; --opacity: 1`,
-    );
-  };
 
   useEffect(() => {
-    document.body.addEventListener("pointermove", (e) => {
-      applyOverlayMask(e);
-    });
+    const applyOverlayMask = (e) => {
+      const bodyStyle = document.body.style;
+      if (inputContainer.current) {
+        const x = e.pageX - inputContainer.current.offsetLeft;
+        const y = e.pageY - inputContainer.current.offsetTop;
+        bodyStyle.setProperty("--x", `${x}px`);
+        bodyStyle.setProperty("--y", `${y}px`);
+      }
+      if (settingsButton.current) {
+        const buttonX = e.pageX - settingsButton.current.offsetLeft;
+        const buttonY = e.pageY - settingsButton.current.offsetTop;
+        bodyStyle.setProperty("--buttonX", `${buttonX}px`);
+        bodyStyle.setProperty("--buttonY", `${buttonY}px`);
+      }
+      if (settingsDialog.current) {
+        const settingsX = e.pageX - settingsDialog.current.offsetLeft + 160;
+        const settingsY = e.pageY - settingsDialog.current.offsetTop + 260;
+        bodyStyle.setProperty("--settingsX", `${settingsX}px`);
+        bodyStyle.setProperty("--settingsY", `${settingsY}px`);
+      }
+      bodyStyle.setProperty("--opacity", "1");
+    };
+
+    document.body.addEventListener("pointermove", applyOverlayMask);
+    return () => {
+      document.body.removeEventListener("pointermove", applyOverlayMask);
+    };
   }, []);
 
   useEffect(() => {
@@ -413,17 +410,18 @@ function LinkInput(props) {
         });
         const data = await response.json();
 
-        if (!data["filename"] && !data["filepath"] && data["error"]) {
-          toast.error(data["error"]);
-          if (notif) notification = new Notification(data["error"]);
+        if (!data["filename"] || !data["randID"]) {
+          const errMsg = data["error"] || "Error: Download failed.";
+          toast.error(errMsg);
+          if (notif) notification = new Notification(errMsg);
           if (sound) errorSound();
           props.downloadCallback(false);
           setDownload(false);
           setDLState("");
+          setInfoProcessed(false);
         } else {
-          const filename = data["filename"];
-          const filepath = data["filepath"];
-          const randID = data["randID"];
+          const dlFilename = data["filename"];
+          const dlRandID = data["randID"];
           setDLState(`Downloading File:`);
           const fileResponse = await fetch(`${baseFetchURL}/api/file_send`, {
             method: "POST",
@@ -431,14 +429,33 @@ function LinkInput(props) {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              filepath: filepath,
-              randID: randID,
+              randID: dlRandID,
             }),
           });
+          if (!fileResponse.ok) {
+            let errMsg = "Error: Failed to download audio file.";
+            try {
+              const errBody = await fileResponse.json();
+              if (errBody && errBody.error) errMsg = errBody.error;
+            } catch {
+              // ignore non-JSON error body
+            }
+            toast.error(errMsg);
+            if (notif) notification = new Notification(errMsg);
+            if (sound) errorSound();
+            props.downloadCallback(false);
+            setDownload(false);
+            setDLState("");
+            setInfoProcessed(false);
+            return;
+          }
 
           const contentLength = fileResponse.headers.get("Content-Length");
-          const totalLength =
-            typeof contentLength === "string" && parseInt(contentLength);
+          const parsedLength =
+            typeof contentLength === "string" ? parseInt(contentLength, 10) : NaN;
+          const totalLength = Number.isFinite(parsedLength) && parsedLength > 0
+            ? parsedLength
+            : 0;
           const reader = fileResponse.body.getReader();
           const chunks = [];
 
@@ -451,7 +468,7 @@ function LinkInput(props) {
             }
             receivedLength = receivedLength + value.length;
             chunks.push(value);
-            if (typeof totalLength === "number") {
+            if (totalLength > 0) {
               const step = (receivedLength / totalLength) * 100;
               setDLProgress(step);
             }
@@ -460,39 +477,23 @@ function LinkInput(props) {
           const downloadUrl = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = downloadUrl;
-          a.download = filename.replace(`temporary_${randID}/`, "");
+          a.download = dlFilename.replace(`temporary_${dlRandID}/`, "");
           a.click();
-          const handleOnDownload = () => {
-            setTimeout(() => {
-              URL.revokeObjectURL(downloadUrl);
-              a.removeEventListener("click", handleOnDownload);
-            }, 150);
-          };
-          a.addEventListener("click", handleOnDownload);
+          setTimeout(() => {
+            URL.revokeObjectURL(downloadUrl);
+          }, 1000);
 
-          await fetch(`${baseFetchURL}/api/clear`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              randID: randID,
-            }),
-          });
           if (sound) successSound();
           toast.success(
-            `${filename.replace(`temporary_${randID}/`, "")} has been successfully downloaded!`,
+            `${dlFilename.replace(`temporary_${dlRandID}/`, "")} has been successfully downloaded!`,
           );
-          const { error } = await supabase
-            .from("Downloads")
-            .update({
-              count: parseInt(cumulativeDLCount.replace(/,/g, "")) + 1,
-            })
-            .eq("count", parseInt(cumulativeDLCount.replace(/,/g, "")));
-          if (error) console.log(error);
+          if (supabase) {
+            const { error } = await supabase.rpc("increment_downloads");
+            if (error) console.log(error);
+          }
           if (notif)
             notification = new Notification(
-              `${filename.replace(`temporary_${randID}/`, "")} has been successfully downloaded!`,
+              `${dlFilename.replace(`temporary_${dlRandID}/`, "")} has been successfully downloaded!`,
             );
           setDownloadCount((downloadCount) => downloadCount + 1);
         }

@@ -21,6 +21,18 @@ function Changelog() {
       >
         <ScrollArea className="h-full max-h-[400px] w-full max-w-[500px] rounded-xl bg-slate-700 bg-opacity-40 from-violet-800 to-slate-950 p-8 backdrop-blur-sm">
         <Change
+            header="Release 3.7.0 - December 14th, 2026"
+            features={[
+              "Updated yt-dlp backend to 2026.12.12",
+              "Fixed TikTok short links (tiktok.com/t/... and vm.tiktok.com/...), Twitter t.co links, and SoundCloud on.soundcloud.com short links",
+              "Eliminated duplicate URL extraction during downloads and fixed backend filename handling bugs",
+              "Fixed audio trimming edge cases, missing duration crashes, and postprocessor ordering",
+              "Fixed CORS configuration, input validation, error handling, and temp directory collisions",
+              "Finally fixed the Supabase download counter being publically editable",
+              "Fixed a few client memory leaks",
+            ]}
+          />
+        <Change
             header="Release 3.6.3 - August 2nd, 2026"
             features={[
               "Updated yt-dlp backend",
