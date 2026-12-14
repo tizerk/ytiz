@@ -2,8 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import useSound from "use-sound";
 import DownloadPreview from "./DownloadPreview";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronRight, ChevronDown } from "lucide-react";
-import { Loader2 } from "lucide-react";
+import { ChevronRight, ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
@@ -70,6 +69,34 @@ const detectPlatform = (url) => {
 };
 
 
+const getUnsupportedHint = (url) => {
+  if (!url) return null;
+  const lower = url.toLowerCase();
+  if (
+    lower.includes("youtube.com") ||
+    lower.includes("youtu.be/") ||
+    lower.includes("music.youtube.com")
+  ) {
+    return "YouTube downloads are no longer supported.";
+  }
+  if (lower.includes("bandcamp.com/album/")) {
+    return "BandCamp album links are not supported. Please submit an individual track URL instead.";
+  }
+  if (lower.includes("soundcloud.com/") && lower.includes("/sets/")) {
+    return "SoundCloud playlists/sets are not supported. Please submit an individual track URL instead.";
+  }
+  if (lower.includes("tiktok.com/") && lower.includes("/photo/")) {
+    return "TikTok photo slideshows are not supported. Only videos can be downloaded.";
+  }
+  return null;
+};
+
+const stripExtension = (filename) => {
+  if (!filename) return "";
+  const idx = filename.lastIndexOf(".");
+  return idx > 0 ? filename.slice(0, idx) : filename;
+};
+
 const qualities = [
   {
     value: "256",
@@ -108,6 +135,7 @@ function LinkInput(props) {
   const fetchURL = fetchMachineURLS[fetchMachineID];
   const [link, setLink] = useState("");
   const detectedPlatform = detectPlatform(link);
+  const unsupportedHint = getUnsupportedHint(link);
   const [metadata, setMetadata] = useState(() => {
     const saved = localStorage.getItem("metadata");
     if (saved == "false") return false;
@@ -116,12 +144,15 @@ function LinkInput(props) {
   const [thumbnailURL, setThumbnailURL] = useState("#");
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
+  const [duration, setDuration] = useState(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editAuthor, setEditAuthor] = useState("");
+  const [editFilename, setEditFilename] = useState("");
+  const [jobMeta, setJobMeta] = useState(null);
   const [download, setDownload] = useState(false);
   const [trim, setTrim] = useState(false);
-  const [startMin, setStartMin] = useState("");
-  const [startSecs, setStartSecs] = useState("");
-  const [endMin, setEndMin] = useState("");
-  const [endSecs, setEndSecs] = useState("");
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(0);
   const [successSound] = useSound(successSFX);
   const [errorSound] = useSound(errorSFX);
   const [sound, setSound] = useState(() => {
@@ -269,12 +300,21 @@ function LinkInput(props) {
 
   const handleTrimSwitch = () => {
     if (trim) {
-      setStartMin("");
-      setStartSecs("");
-      setEndMin("");
-      setEndSecs("");
+      setTrimStart(0);
+      setTrimEnd(0);
+      setTrim(false);
+      return;
     }
-    setTrim(!trim);
+    if (typeof duration === "number" && duration >= 2) {
+      setTrimStart(0);
+      setTrimEnd(Math.min(Math.floor(duration), 300));
+    }
+    setTrim(true);
+  };
+
+  const handleTrimChange = (nextStart, nextEnd) => {
+    setTrimStart(nextStart);
+    setTrimEnd(nextEnd);
   };
 
   const handleNotifSwitch = () => {
@@ -298,215 +338,243 @@ function LinkInput(props) {
     } else setNotif(false);
   };
 
-  const handleStartMinChange = (e) => {
-    const newValue = e.target.value.replace(/\D/g, "");
-    const parsedValue = parseInt(newValue, 10);
-    const clampedValue = Math.max(0, Math.min(59, parsedValue));
-    if (clampedValue) {
-      setStartMin(clampedValue.toString());
-    } else {
-      setStartMin("");
-    }
+  const getCurrentFormat = () => {
+    if (m4a) return "m4a";
+    if (flac) return "flac";
+    return "mp3";
   };
-  const handleStartSecsChange = (e) => {
-    const newValue = e.target.value.replace(/\D/g, "");
-    const parsedValue = parseInt(newValue, 10);
-    const clampedValue = Math.max(0, Math.min(59, parsedValue));
-    if (clampedValue) {
-      setStartSecs(clampedValue.toString());
-    } else {
-      setStartSecs("");
-    }
+
+  const resetPreview = () => {
+    setInfoProcessed(false);
+    setJobMeta(null);
+    setThumbnailURL("#");
+    setTitle("");
+    setAuthor("");
+    setDuration(null);
+    setEditTitle("");
+    setEditAuthor("");
+    setEditFilename("");
+    setTrim(false);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setDownload(false);
+    setDLState("");
+    setDLProgress(0);
+    props.downloadCallback(false);
   };
-  const handleEndMinChange = (e) => {
-    const newValue = e.target.value.replace(/\D/g, "");
-    const parsedValue = parseInt(newValue, 10);
-    const clampedValue = Math.max(0, Math.min(59, parsedValue));
-    if (clampedValue) {
-      setEndMin(clampedValue.toString());
-    } else {
-      setEndMin("");
+
+  const handleCancelPreview = () => {
+    if (jobMeta && jobMeta.baseURL && jobMeta.randID) {
+      fetch(`${jobMeta.baseURL}/api/clear`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ randID: jobMeta.randID }),
+      }).catch(() => {});
     }
+    resetPreview();
   };
-  const handleEndSecsChange = (e) => {
-    const newValue = e.target.value.replace(/\D/g, "");
-    const parsedValue = parseInt(newValue, 10);
-    const clampedValue = Math.max(0, Math.min(59, parsedValue));
-    if (clampedValue) {
-      setEndSecs(clampedValue.toString());
-    } else {
-      setEndSecs("");
-    }
-  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (import.meta.env.PROD && !baseFetchURL) {
+      toast.error("Error: Backend URL is not configured.");
+      return;
+    }
     setDownload(true);
     setDLState("Searching for Audio...");
     props.downloadCallback(true);
-    let filename = "";
-    let randID = 0;
-    let startTime = 0;
-    let endTime = 0;
-    let format = "mp3";
-    if (m4a) format = "m4a";
-    if (flac) format = "flac";
-    startTime += startMin ? parseInt(startMin) * 60 : 0;
-    startTime += startSecs ? parseInt(startSecs) : 0;
-    endTime += endMin ? parseInt(endMin) * 60 : 0;
-    endTime += endSecs ? parseInt(endSecs) : 0;
+    const format = getCurrentFormat();
     const parts = link.split("list=");
     const url = parts[0] || link;
+    const activeBaseURL = baseFetchURL;
+    const coldStartTimer = setTimeout(() => {
+      setDLState("Waking up server...");
+    }, 2000);
     try {
-      let notification;
-      const infoResponse = await fetch(`${baseFetchURL}/api/info`, {
+      const infoResponse = await fetch(`${activeBaseURL}/api/info`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           url: url,
-          startTime: startTime,
-          endTime: endTime,
+          startTime: 0,
+          endTime: 0,
           format: format,
         }),
       });
       const previewInfo = await infoResponse.json();
-      if (previewInfo["error"]) {
-        toast.error(previewInfo["error"]);
-        if (notif) notification = new Notification(previewInfo["error"]);
+      if (!infoResponse.ok || previewInfo["error"]) {
+        const errMsg = previewInfo["error"] || "Error: Could not fetch audio info.";
+        toast.error(errMsg);
+        if (notif) new Notification(errMsg);
         if (sound) errorSound();
         props.downloadCallback(false);
         setDownload(false);
         setDLState("");
         return;
-      } else {
-        if (trim) {
-          setDLState("Trimming Data... (May take a while)");
-        } else {
-          setDLState("Converting Data...");
-        }
-        setThumbnailURL(previewInfo["thumbnail"]);
-        setTitle(previewInfo["title"]);
-        setAuthor(previewInfo["author"]);
-        setInfoProcessed(true);
-        filename = previewInfo["filename"];
-        randID = previewInfo["randID"];
-        endTime = previewInfo["endTime"];
-        const response = await fetch(`${baseFetchURL}/api/download`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            url: url,
-            quality: selectedQuality,
-            metadata: metadata,
-            filename: filename,
-            randID: randID,
-            trim: trim,
-            startTime: startTime,
-            endTime: endTime,
-            format: format,
-          }),
-        });
-        const data = await response.json();
-
-        if (!data["filename"] || !data["randID"]) {
-          const errMsg = data["error"] || "Error: Download failed.";
-          toast.error(errMsg);
-          if (notif) notification = new Notification(errMsg);
-          if (sound) errorSound();
-          props.downloadCallback(false);
-          setDownload(false);
-          setDLState("");
-          setInfoProcessed(false);
-        } else {
-          const dlFilename = data["filename"];
-          const dlRandID = data["randID"];
-          setDLState(`Downloading File:`);
-          const fileResponse = await fetch(`${baseFetchURL}/api/file_send`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              randID: dlRandID,
-            }),
-          });
-          if (!fileResponse.ok) {
-            let errMsg = "Error: Failed to download audio file.";
-            try {
-              const errBody = await fileResponse.json();
-              if (errBody && errBody.error) errMsg = errBody.error;
-            } catch {
-              // ignore non-JSON error body
-            }
-            toast.error(errMsg);
-            if (notif) notification = new Notification(errMsg);
-            if (sound) errorSound();
-            props.downloadCallback(false);
-            setDownload(false);
-            setDLState("");
-            setInfoProcessed(false);
-            return;
-          }
-
-          const contentLength = fileResponse.headers.get("Content-Length");
-          const parsedLength =
-            typeof contentLength === "string" ? parseInt(contentLength, 10) : NaN;
-          const totalLength = Number.isFinite(parsedLength) && parsedLength > 0
-            ? parsedLength
-            : 0;
-          const reader = fileResponse.body.getReader();
-          const chunks = [];
-
-          let receivedLength = 0;
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) {
-              console.log("Finished");
-              break;
-            }
-            receivedLength = receivedLength + value.length;
-            chunks.push(value);
-            if (totalLength > 0) {
-              const step = (receivedLength / totalLength) * 100;
-              setDLProgress(step);
-            }
-          }
-          const blob = new Blob(chunks);
-          const downloadUrl = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = downloadUrl;
-          a.download = dlFilename.replace(`temporary_${dlRandID}/`, "");
-          a.click();
-          setTimeout(() => {
-            URL.revokeObjectURL(downloadUrl);
-          }, 1000);
-
-          if (sound) successSound();
-          toast.success(
-            `${dlFilename.replace(`temporary_${dlRandID}/`, "")} has been successfully downloaded!`,
-          );
-          if (supabase) {
-            const { error } = await supabase.rpc("increment_downloads");
-            if (error) console.log(error);
-          }
-          if (notif)
-            notification = new Notification(
-              `${dlFilename.replace(`temporary_${dlRandID}/`, "")} has been successfully downloaded!`,
-            );
-          setDownloadCount((downloadCount) => downloadCount + 1);
-        }
       }
+      const nextTitle = previewInfo["title"] ?? "";
+      const nextAuthor = previewInfo["author"] ?? "";
+      const nextFilename = previewInfo["filename"] ?? "";
+      const nextDuration =
+        typeof previewInfo["duration"] === "number"
+          ? previewInfo["duration"]
+          : null;
+      setThumbnailURL(previewInfo["thumbnail"] || "#");
+      setTitle(nextTitle);
+      setAuthor(nextAuthor);
+      setDuration(nextDuration);
+      setEditTitle(nextTitle);
+      setEditAuthor(nextAuthor);
+      setEditFilename(stripExtension(nextFilename));
+      setTrim(false);
+      setTrimStart(0);
+      setTrimEnd(
+        nextDuration !== null && nextDuration >= 2
+          ? Math.min(Math.floor(nextDuration), 300)
+          : 0,
+      );
+      setJobMeta({
+        baseURL: activeBaseURL,
+        url: url,
+        randID: previewInfo["randID"],
+        endTime: previewInfo["endTime"] ?? 0,
+      });
+      setInfoProcessed(true);
       setDownload(false);
       setDLState("");
-      setDLProgress(0);
-      setInfoProcessed(false);
+    } catch (error) {
+      console.log(error);
+      toast.error("Error: Failed to reach the server. Please try again.");
+      if (sound) errorSound();
       props.downloadCallback(false);
+      setDownload(false);
+      setDLState("");
+    } finally {
+      clearTimeout(coldStartTimer);
+    }
+  };
+
+  const handleConfirmDownload = async () => {
+    if (!jobMeta) return;
+    setDownload(true);
+    setDLState(
+      trim ? "Trimming Data... (May take a while)" : "Converting Data...",
+    );
+    const format = getCurrentFormat();
+    const startTime = trim ? trimStart : 0;
+    const endTime = trim ? trimEnd : jobMeta.endTime || 0;
+    try {
+      const response = await fetch(`${jobMeta.baseURL}/api/download`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          url: jobMeta.url,
+          quality: selectedQuality,
+          metadata: metadata,
+          randID: jobMeta.randID,
+          trim: trim,
+          startTime: startTime,
+          endTime: endTime,
+          format: format,
+          customTitle: metadata ? editTitle : undefined,
+          customArtist: metadata ? editAuthor : undefined,
+          customFilename: editFilename,
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok || !data["filename"] || !data["randID"]) {
+        const errMsg = data["error"] || "Error: Download failed.";
+        toast.error(errMsg);
+        if (notif) new Notification(errMsg);
+        if (sound) errorSound();
+        resetPreview();
+        return;
+      }
+
+      const dlFilename = data["filename"];
+      const dlRandID = data["randID"];
+      setDLState("Downloading File:");
+      const fileResponse = await fetch(`${jobMeta.baseURL}/api/file_send`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          randID: dlRandID,
+        }),
+      });
+      if (!fileResponse.ok) {
+        let errMsg = "Error: Failed to download audio file.";
+        try {
+          const errBody = await fileResponse.json();
+          if (errBody && errBody.error) errMsg = errBody.error;
+        } catch {
+          // ignore non-JSON error body
+        }
+        toast.error(errMsg);
+        if (notif) new Notification(errMsg);
+        if (sound) errorSound();
+        resetPreview();
+        return;
+      }
+
+      const contentLength = fileResponse.headers.get("Content-Length");
+      const parsedLength =
+        typeof contentLength === "string" ? parseInt(contentLength, 10) : NaN;
+      const totalLength =
+        Number.isFinite(parsedLength) && parsedLength > 0 ? parsedLength : 0;
+      const reader = fileResponse.body.getReader();
+      const chunks = [];
+
+      let receivedLength = 0;
+      let reading = true;
+      while (reading) {
+        const { done, value } = await reader.read();
+        if (done) {
+          console.log("Finished");
+          reading = false;
+          break;
+        }
+        receivedLength = receivedLength + value.length;
+        chunks.push(value);
+        if (totalLength > 0) {
+          const step = (receivedLength / totalLength) * 100;
+          setDLProgress(step);
+        }
+      }
+      const blob = new Blob(chunks);
+      const downloadUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = downloadUrl;
+      a.download = dlFilename;
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(downloadUrl);
+      }, 1000);
+
+      if (sound) successSound();
+      toast.success(`${dlFilename} has been successfully downloaded!`);
+      if (supabase) {
+        const { error } = await supabase.rpc("increment_downloads");
+        if (error) console.log(error);
+      }
+      if (notif)
+        new Notification(`${dlFilename} has been successfully downloaded!`);
+      setDownloadCount((downloadCount) => downloadCount + 1);
+      resetPreview();
       setLink("");
     } catch (error) {
       console.log(error);
+      toast.error("Error: Download failed due to a network error.");
+      if (sound) errorSound();
+      resetPreview();
     }
   };
   return (
@@ -516,17 +584,34 @@ function LinkInput(props) {
           {infoProcessed && (
             <motion.div
               style={{ overflow: "hidden" }}
-              key="animation-on-state"
+              key="download-preview"
               initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: isDesktop ? 295 : 245 }}
-              transition={{ ease: "easeInOut", duration: 1.2 }}
+              animate={{ opacity: 1, height: "auto" }}
+              transition={{ ease: "easeInOut", duration: 0.4 }}
               exit={{ opacity: 0, height: 0 }}
             >
               <DownloadPreview
+                colorTheme={props.colorTheme}
                 thumbnail={thumbnailURL}
                 title={title}
                 author={author}
-                className={`flex justify-center`}
+                duration={duration}
+                metadata={metadata}
+                format={getCurrentFormat()}
+                editTitle={editTitle}
+                editAuthor={editAuthor}
+                editFilename={editFilename}
+                onTitleChange={setEditTitle}
+                onAuthorChange={setEditAuthor}
+                onFilenameChange={setEditFilename}
+                trim={trim}
+                onTrimToggle={handleTrimSwitch}
+                startSeconds={trimStart}
+                endSeconds={trimEnd}
+                onTrimChange={handleTrimChange}
+                downloading={download}
+                onDownload={handleConfirmDownload}
+                onCancel={handleCancelPreview}
               />
             </motion.div>
           )}
@@ -543,12 +628,15 @@ function LinkInput(props) {
             type="url"
             id="url"
             name="url"
+            aria-label="Media URL"
             placeholder="Enter URL Here..."
             value={link}
-            disabled={download}
+            disabled={download || infoProcessed}
             onChange={(e) => setLink(e.target.value)}
           />
           <Input
+            aria-hidden="true"
+            tabIndex={-1}
             style={{
               opacity: "var(--opacity, 0)",
               mask: `
@@ -566,7 +654,7 @@ function LinkInput(props) {
             }}
             id="fakeInput"
             className={`pointer-events-none absolute mb-2 select-none rounded-full border-2 ${props.colorTheme === "violet" ? "border-violet-400" : props.colorTheme === "blue" ? "border-blue-400" : props.colorTheme === "green" ? "border-green-400" : props.colorTheme === "rose" ? "border-rose-400" : "border-orange-400"} bg-transparent py-9 pl-10 pr-20 text-xl font-bold text-transparent outline-none sm:pr-44`}
-            disabled={download}
+            disabled={download || infoProcessed}
           />
           <AnimatePresence>
             {detectedPlatform && (
@@ -594,7 +682,8 @@ function LinkInput(props) {
             className="absolute right-4 mb-2 aspect-auto h-[50px] w-[50px] rounded-full border-[3px] border-text bg-transparent transition-all delay-0 duration-200 ease-out hover:drop-shadow-heavy_glow"
             variant="default"
             size="icon"
-            disabled={!link || download}
+            aria-label="Fetch audio info"
+            disabled={!link || download || infoProcessed}
             type="submit"
           >
             {download ? (
@@ -604,6 +693,20 @@ function LinkInput(props) {
             )}
           </Button>
         </form>
+        <AnimatePresence>
+          {unsupportedHint && !infoProcessed && (
+            <motion.p
+              key="unsupported-hint"
+              role="status"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-1 px-4 text-center text-xs font-semibold text-amber-300/90"
+            >
+              {unsupportedHint}
+            </motion.p>
+          )}
+        </AnimatePresence>
         <AnimatePresence>
           {dlState != "" && (
             <motion.div
@@ -633,10 +736,10 @@ function LinkInput(props) {
             <DialogContent className="absolute max-w-md rounded-3xl border-0 bg-slate-800 bg-opacity-50 outline-none backdrop-blur-md">
               <DialogHeader>
                 <DialogTitle className="mb-4 text-center text-3xl font-extrabold text-text">
-                  You've used YTiz {downloadCount} times!
+                  You&apos;ve used YTiz {downloadCount} times!
                 </DialogTitle>
                 <DialogDescription className="text-center font-semibold text-text opacity-60">
-                  If you've found the site to be useful, I would really
+                  If you&apos;ve found the site to be useful, I would really
                   appreciate a donation to help me keep it running. Thanks!
                 </DialogDescription>
               </DialogHeader>
@@ -644,6 +747,7 @@ function LinkInput(props) {
                 className="group mx-auto mt-6 flex w-3/4 justify-center rounded-3xl bg-violet-900 px-5 py-3 text-base font-semibold text-gray-100 transition-all duration-100 hover:scale-105 hover:bg-violet-700 hover:drop-shadow-small_glow"
                 href="https://ko-fi.com/tizerk"
                 target="_blank"
+                rel="noopener noreferrer"
               >
                 Support Me on Ko-fi!
                 <img
@@ -726,32 +830,35 @@ function LinkInput(props) {
                     </Label>
                     <div className="mb-4 mt-2 flex w-full flex-row items-center justify-center">
                       <Toggle
+                        type="button"
                         variant="outline"
                         className={`w-1/3 rounded-l-lg border-2 border-r-[1px] font-bold text-text ${props.colorTheme === "violet" ? "hover:bg-violet-900" : props.colorTheme === "blue" ? "hover:bg-blue-900" : props.colorTheme === "green" ? "hover:bg-green-900" : props.colorTheme === "rose" ? "hover:bg-rose-900" : "hover:bg-orange-900"} hover:text-white ${props.colorTheme === "violet" ? "data-[state=on]:bg-violet-600" : props.colorTheme === "blue" ? "data-[state=on]:bg-blue-600" : props.colorTheme === "green" ? "data-[state=on]:bg-green-600" : props.colorTheme === "rose" ? "data-[state=on]:bg-rose-600" : "data-[state=on]:bg-orange-600"} data-[state=on]:text-text`}
-                        onMouseDown={handleSetM4A}
+                        onClick={handleSetM4A}
                         pressed={m4a}
                       >
                         M4A
                       </Toggle>
                       <Toggle
+                        type="button"
                         variant="outline"
                         className={`w-1/3 rounded-none border-2 font-bold text-text ${props.colorTheme === "violet" ? "hover:bg-violet-900" : props.colorTheme === "blue" ? "hover:bg-blue-900" : props.colorTheme === "green" ? "hover:bg-green-900" : props.colorTheme === "rose" ? "hover:bg-rose-900" : "hover:bg-orange-900"} hover:text-white ${props.colorTheme === "violet" ? "data-[state=on]:bg-violet-600" : props.colorTheme === "blue" ? "data-[state=on]:bg-blue-600" : props.colorTheme === "green" ? "data-[state=on]:bg-green-600" : props.colorTheme === "rose" ? "data-[state=on]:bg-rose-600" : "data-[state=on]:bg-orange-600"} data-[state=on]:text-text`}
-                        onMouseDown={handleSetMP3}
+                        onClick={handleSetMP3}
                         pressed={mp3}
                       >
                         MP3
                       </Toggle>
                       <Toggle
+                        type="button"
                         variant="outline"
                         className={`w-1/3 rounded-r-lg border-2 border-l-[1px] font-bold text-text ${props.colorTheme === "violet" ? "hover:bg-violet-900" : props.colorTheme === "blue" ? "hover:bg-blue-900" : props.colorTheme === "green" ? "hover:bg-green-900" : props.colorTheme === "rose" ? "hover:bg-rose-900" : "hover:bg-orange-900"} hover:text-white ${props.colorTheme === "violet" ? "data-[state=on]:bg-violet-600" : props.colorTheme === "blue" ? "data-[state=on]:bg-blue-600" : props.colorTheme === "green" ? "data-[state=on]:bg-green-600" : props.colorTheme === "rose" ? "data-[state=on]:bg-rose-600" : "data-[state=on]:bg-orange-600"} data-[state=on]:text-text`}
-                        onMouseDown={handleSetFLAC}
+                        onClick={handleSetFLAC}
                         pressed={flac}
                       >
                         FLAC
                       </Toggle>
                     </div>
                     <div className="mb-4 flex flex-row items-center justify-between">
-                      <Popover open={openQuality} onOpenChange={setOpenQuality}>
+                      <Popover open={openQuality && !flac} onOpenChange={setOpenQuality}>
                         <Label
                           htmlFor="qualityPopover"
                           className="bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
@@ -759,16 +866,18 @@ function LinkInput(props) {
                           Quality
                         </Label>
                         <PopoverTrigger
-                          className="border-[3px] bg-input_bot text-text hover:bg-input_top hover:text-text"
+                          className="border-[3px] bg-input_bot text-text hover:bg-input_top hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
                           asChild
                         >
                           <Button
                             id="qualityPopover"
+                            type="button"
                             variant="outline"
                             role="combobox"
-                            aria-expanded={open}
+                            disabled={flac}
+                            aria-expanded={openQuality && !flac}
                           >
-                            {selectedQuality + "kbps"}
+                            {flac ? "Lossless" : selectedQuality + "kbps"}
                             <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                           </Button>
                         </PopoverTrigger>
@@ -798,7 +907,7 @@ function LinkInput(props) {
                     <div className="flex w-full flex-col items-center gap-5">
                       <div className="flex w-full flex-row justify-between">
                         <TooltipProvider>
-                          <Tooltip delayDuration="500">
+                          <Tooltip delayDuration={500}>
                             <TooltipTrigger className="text-text">
                               <Label
                                 className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
@@ -829,94 +938,10 @@ function LinkInput(props) {
                           </Tooltip>
                         </TooltipProvider>
                       </div>
+                      <div className="mb-2 h-[.1px] w-full bg-text opacity-30"></div>
                       <div className="flex w-full flex-row justify-between">
                         <TooltipProvider>
-                          <Tooltip delayDuration="500">
-                            <TooltipTrigger className="text-text">
-                              <Label
-                                className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
-                                htmlFor="trim-toggle"
-                              >
-                                Trim Download
-                              </Label>
-                            </TooltipTrigger>
-                            <ToggleSwitch
-                              colorTheme={props.colorTheme}
-                              label=""
-                              id="trim-toggle"
-                              checked={trim}
-                              onCheckedChange={handleTrimSwitch}
-                            />
-                            <TooltipContent
-                              className="m-auto w-3/5"
-                              side="bottom"
-                            >
-                              <p className="bg-gradient-to-b from-text to-text_fade bg-clip-text">
-                                <strong>Enabled</strong> - Trims audio to
-                                specified timecodes, up to 5 minutes in duration
-                                <br />
-                                <br />
-                                <strong>Disabled</strong> - Downloads full audio
-                              </p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      </div>
-                      <div className="flex w-full flex-row justify-around">
-                        <div className="flex flex-row">
-                          <input
-                            className="h-6 w-7 rounded-sm border-2 bg-transparent text-right text-xl text-text disabled:border-gray-600"
-                            type="text"
-                            disabled={!trim}
-                            value={startMin}
-                            placeholder="00"
-                            maxLength="2"
-                            onChange={(e) => handleStartMinChange(e)}
-                          />
-                          <span className="text-2xl font-bold leading-none text-text">
-                            :
-                          </span>
-                          <input
-                            className="h-6 w-7 rounded-sm border-2 bg-transparent text-right text-xl text-text disabled:border-gray-600"
-                            type="text"
-                            disabled={!trim}
-                            value={startSecs}
-                            placeholder="00"
-                            maxLength="2"
-                            onChange={(e) => handleStartSecsChange(e)}
-                          />
-                        </div>
-                        <div className="text-text">
-                          <p>---</p>
-                        </div>
-                        <div className="flex flex-row">
-                          <input
-                            className="h-6 w-7 rounded-sm border-2 bg-transparent text-right text-xl text-text disabled:border-gray-600"
-                            type="text"
-                            disabled={!trim}
-                            value={endMin}
-                            placeholder="00"
-                            maxLength="2"
-                            onChange={(e) => handleEndMinChange(e)}
-                          />
-                          <span className="text-2xl font-bold leading-none text-text">
-                            :
-                          </span>
-                          <input
-                            className="h-6 w-7 rounded-sm border-2 bg-transparent text-right text-xl text-text disabled:border-gray-600"
-                            type="text"
-                            disabled={!trim}
-                            value={endSecs}
-                            placeholder="00"
-                            maxLength="2"
-                            onChange={(e) => handleEndSecsChange(e)}
-                          />
-                        </div>
-                      </div>
-                      <div className="mb-6 h-[.1px] w-full bg-text opacity-30"></div>
-                      <div className="flex w-full flex-row justify-between">
-                        <TooltipProvider>
-                          <Tooltip delayDuration="500">
+                          <Tooltip delayDuration={500}>
                             <TooltipTrigger className="text-text">
                               <Label
                                 className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
@@ -949,7 +974,7 @@ function LinkInput(props) {
                       </div>
                       <div className="flex w-full flex-row justify-between">
                         <TooltipProvider>
-                          <Tooltip delayDuration="500">
+                          <Tooltip delayDuration={500}>
                             <TooltipTrigger className="text-text">
                               <Label
                                 className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
@@ -986,8 +1011,8 @@ function LinkInput(props) {
                     <DialogFooter className="mt-6">
                       <Button
                         className="rounded-full bg-gray-800 hover:hover:bg-gray-600 hover:bg-opacity-35"
-                        type="submit"
-                        onMouseDown={handleSetOpen}
+                        type="button"
+                        onClick={handleSetOpen}
                       >
                         Close
                       </Button>
@@ -1039,32 +1064,35 @@ function LinkInput(props) {
                     </Label>
                     <div className="mb-8 mt-2 flex w-full flex-row items-center justify-center">
                       <Toggle
+                        type="button"
                         variant="outline"
                         className={`w-1/3 rounded-l-lg border-2 border-r-[1px] font-bold text-text ${props.colorTheme === "violet" ? "hover:bg-violet-900" : props.colorTheme === "blue" ? "hover:bg-blue-900" : props.colorTheme === "green" ? "hover:bg-green-900" : props.colorTheme === "rose" ? "hover:bg-rose-900" : "hover:bg-orange-900"} hover:text-white ${props.colorTheme === "violet" ? "data-[state=on]:bg-violet-600" : props.colorTheme === "blue" ? "data-[state=on]:bg-blue-600" : props.colorTheme === "green" ? "data-[state=on]:bg-green-600" : props.colorTheme === "rose" ? "data-[state=on]:bg-rose-600" : "data-[state=on]:bg-orange-600"} data-[state=on]:text-text`}
-                        onMouseDown={handleSetM4A}
+                        onClick={handleSetM4A}
                         pressed={m4a}
                       >
                         M4A
                       </Toggle>
                       <Toggle
+                        type="button"
                         variant="outline"
                         className={`w-1/3 rounded-none border-2 font-bold text-text ${props.colorTheme === "violet" ? "hover:bg-violet-900" : props.colorTheme === "blue" ? "hover:bg-blue-900" : props.colorTheme === "green" ? "hover:bg-green-900" : props.colorTheme === "rose" ? "hover:bg-rose-900" : "hover:bg-orange-900"} hover:text-white ${props.colorTheme === "violet" ? "data-[state=on]:bg-violet-600" : props.colorTheme === "blue" ? "data-[state=on]:bg-blue-600" : props.colorTheme === "green" ? "data-[state=on]:bg-green-600" : props.colorTheme === "rose" ? "data-[state=on]:bg-rose-600" : "data-[state=on]:bg-orange-600"} data-[state=on]:text-text`}
-                        onMouseDown={handleSetMP3}
+                        onClick={handleSetMP3}
                         pressed={mp3}
                       >
                         MP3
                       </Toggle>
                       <Toggle
+                        type="button"
                         variant="outline"
                         className={`w-1/3 rounded-r-lg border-2 border-l-[1px] font-bold text-text ${props.colorTheme === "violet" ? "hover:bg-violet-900" : props.colorTheme === "blue" ? "hover:bg-blue-900" : props.colorTheme === "green" ? "hover:bg-green-900" : props.colorTheme === "rose" ? "hover:bg-rose-900" : "hover:bg-orange-900"} hover:text-white ${props.colorTheme === "violet" ? "data-[state=on]:bg-violet-600" : props.colorTheme === "blue" ? "data-[state=on]:bg-blue-600" : props.colorTheme === "green" ? "data-[state=on]:bg-green-600" : props.colorTheme === "rose" ? "data-[state=on]:bg-rose-600" : "data-[state=on]:bg-orange-600"} data-[state=on]:text-text`}
-                        onMouseDown={handleSetFLAC}
+                        onClick={handleSetFLAC}
                         pressed={flac}
                       >
                         FLAC
                       </Toggle>
                     </div>
                     <div className="mb-8 flex flex-row items-center justify-between">
-                      <Popover open={openQuality} onOpenChange={setOpenQuality}>
+                      <Popover open={openQuality && !flac} onOpenChange={setOpenQuality}>
                         <Label
                           htmlFor="qualityPopover"
                           className="bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
@@ -1072,16 +1100,18 @@ function LinkInput(props) {
                           Quality
                         </Label>
                         <PopoverTrigger
-                          className="border-[3px] bg-input_bot text-text hover:bg-gray-400 hover:bg-opacity-35 hover:text-text"
+                          className="border-[3px] bg-input_bot text-text hover:bg-gray-400 hover:bg-opacity-35 hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
                           asChild
                         >
                           <Button
                             id="qualityPopover"
+                            type="button"
                             variant="outline"
                             role="combobox"
-                            aria-expanded={open}
+                            disabled={flac}
+                            aria-expanded={openQuality && !flac}
                           >
-                            {selectedQuality + "kbps"}
+                            {flac ? "Lossless" : selectedQuality + "kbps"}
                             <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                           </Button>
                         </PopoverTrigger>
@@ -1110,7 +1140,7 @@ function LinkInput(props) {
                     </div>
                     <div className="flex flex-row items-center justify-between">
                       <TooltipProvider>
-                        <Tooltip delayDuration="500">
+                        <Tooltip delayDuration={500}>
                           <TooltipTrigger className="text-text">
                             <Label
                               className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
@@ -1129,82 +1159,10 @@ function LinkInput(props) {
                         </Tooltip>
                       </TooltipProvider>
                     </div>
-                    <div className="mt-6 flex w-full flex-row justify-between">
-                      <TooltipProvider>
-                        <Tooltip delayDuration="500">
-                          <TooltipTrigger className="text-text">
-                            <Label
-                              className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
-                              htmlFor="trim-toggle"
-                            >
-                              Trim Download
-                            </Label>
-                          </TooltipTrigger>
-                          <ToggleSwitch
-                            colorTheme={props.colorTheme}
-                            label=""
-                            id="trim-toggle"
-                            checked={trim}
-                            onCheckedChange={handleTrimSwitch}
-                          />
-                        </Tooltip>
-                      </TooltipProvider>
-                    </div>
-                    <div className="mt-4 flex w-full flex-row justify-around">
-                      <div className="flex flex-row">
-                        <input
-                          className="h-6 w-7 rounded-sm border-2 bg-transparent text-right text-xl text-text disabled:border-gray-600"
-                          type="text"
-                          disabled={!trim}
-                          value={startMin}
-                          placeholder="00"
-                          maxLength="2"
-                          onChange={(e) => handleStartMinChange(e)}
-                        />
-                        <span className="text-2xl font-bold leading-none text-text">
-                          :
-                        </span>
-                        <input
-                          className="h-6 w-7 rounded-sm border-2 bg-transparent text-right text-xl text-text disabled:border-gray-600"
-                          type="text"
-                          disabled={!trim}
-                          value={startSecs}
-                          placeholder="00"
-                          maxLength="2"
-                          onChange={(e) => handleStartSecsChange(e)}
-                        />
-                      </div>
-                      <div className="text-text">
-                        <p>---</p>
-                      </div>
-                      <div className="flex flex-row">
-                        <input
-                          className="h-6 w-7 rounded-sm border-2 bg-transparent text-right text-xl text-text disabled:border-gray-600"
-                          type="text"
-                          disabled={!trim}
-                          value={endMin}
-                          placeholder="00"
-                          maxLength="2"
-                          onChange={(e) => handleEndMinChange(e)}
-                        />
-                        <span className="text-2xl font-bold leading-none text-text">
-                          :
-                        </span>
-                        <input
-                          className="h-6 w-7 rounded-sm border-2 bg-transparent text-right text-xl text-text disabled:border-gray-600"
-                          type="text"
-                          disabled={!trim}
-                          value={endSecs}
-                          placeholder="00"
-                          maxLength="2"
-                          onChange={(e) => handleEndSecsChange(e)}
-                        />
-                      </div>
-                    </div>
-                    <div className="mb-10 mt-8 h-[.1px] w-full bg-text opacity-30"></div>
+                    <div className="mb-8 mt-6 h-[.1px] w-full bg-text opacity-30"></div>
                     <div className="mb-8 flex w-full flex-row justify-between">
                       <TooltipProvider>
-                        <Tooltip delayDuration="500">
+                        <Tooltip delayDuration={500}>
                           <TooltipTrigger className="text-text">
                             <Label
                               className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
@@ -1225,7 +1183,7 @@ function LinkInput(props) {
                     </div>
                     <div className="mb-4 flex w-full flex-row justify-between">
                       <TooltipProvider>
-                        <Tooltip delayDuration="500">
+                        <Tooltip delayDuration={500}>
                           <TooltipTrigger className="text-text">
                             <Label
                               className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
@@ -1247,8 +1205,8 @@ function LinkInput(props) {
                     <DrawerFooter>
                       <Button
                         className="w-2/3 rounded-full bg-gray-800 hover:bg-gray-600 hover:bg-opacity-35"
-                        type="submit"
-                        onMouseDown={handleSetOpen}
+                        type="button"
+                        onClick={handleSetOpen}
                       >
                         Close
                       </Button>

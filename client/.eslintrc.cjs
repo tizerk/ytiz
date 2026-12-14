@@ -8,7 +8,6 @@ module.exports = {
     "plugin:react-hooks/recommended",
   ],
   ignorePatterns: ["dist", ".eslintrc.cjs"],
-  parser: "@babel/eslint-parser",
   parserOptions: { ecmaVersion: "latest", sourceType: "module" },
   settings: { react: { version: "18.2" } },
   plugins: ["react-refresh"],
@@ -18,5 +17,14 @@ module.exports = {
       { allowConstantExport: true },
     ],
     "react/prop-types": "off",
+    "react/no-unknown-property": ["error", { ignore: ["cmdk-input-wrapper"] }],
   },
+  overrides: [
+    {
+      files: ["src/components/ui/**/*.{js,jsx}"],
+      rules: {
+        "react-refresh/only-export-components": "off",
+      },
+    },
+  ],
 };

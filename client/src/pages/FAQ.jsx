@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { SocialIcon } from "react-social-icons";
 import { motion } from "framer-motion";
 
-function FAQ(props) {
+function Faq(props) {
   return (
     <motion.div
       initial={{ opacity: "0%", scale: "97%" }}
@@ -63,7 +63,7 @@ function FAQ(props) {
             </ul>
             <em>* Only supports up to 128kbps audio quality.</em>
             <p className="mt-3">
-              Don't see your favorite site here?{" "}
+              Don&apos;t see your favorite site here?{" "}
               <Link
                 className={`${props.colorTheme === "violet" ? "text-violet-300" : props.colorTheme === "blue" ? "text-blue-300" : props.colorTheme === "green" ? "text-green-300" : props.colorTheme === "rose" ? "text-rose-300" : "text-orange-300"} hover:drop-shadow-glow`}
                 to="https://twitter.com/ytizmp3"
@@ -85,7 +85,7 @@ function FAQ(props) {
             The YTiz source code is available to view on{" "}
             <Link
               className={`font-extrabold tracking-wide ${props.colorTheme === "violet" ? "text-violet-300" : props.colorTheme === "blue" ? "text-blue-300" : props.colorTheme === "green" ? "text-green-300" : props.colorTheme === "rose" ? "text-rose-300" : "text-orange-300"} hover:drop-shadow-glow`}
-              to="https://github.com/tizerk/ytiz-mp3"
+              to="https://github.com/tizerk/ytiz"
               target="_blank"
             >
               GitHub
@@ -99,7 +99,7 @@ function FAQ(props) {
         </AccordionItem>
         <AccordionItem value="4">
           <AccordionTrigger className="text-left text-lg md:text-xl">
-            What's your DMCA Policy?
+            What&apos;s your DMCA Policy?
           </AccordionTrigger>
           <AccordionContent className="pb-0 text-sm font-normal leading-relaxed">
             If you believe your copyrighted work has been improperly used on
@@ -132,4 +132,4 @@ function FAQ(props) {
   );
 }
 
-export default FAQ;
+export default Faq;

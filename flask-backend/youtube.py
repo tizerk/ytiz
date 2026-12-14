@@ -7,16 +7,20 @@ import re
 import shutil
 import socket
 import ssl
+import subprocess
 import uuid
 from urllib.parse import urljoin, urlparse
 
 import yt_dlp
+from mutagen.flac import FLAC
+from mutagen.id3 import ID3, ID3NoHeaderError, TIT2, TPE1
+from mutagen.mp4 import MP4
 from yt_dlp.networking.impersonate import ImpersonateTarget
-from yt_dlp.utils import download_range_func
 
 logger = logging.getLogger(__name__)
 
 BANDCAMP_IMPERSONATE_TARGET = ImpersonateTarget.from_str("firefox")
+FORBIDDEN_FILENAME_CHARS_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
 
 ALLOWED_EXTRACTORS = [
     "soundcloud",
@@ -284,21 +288,161 @@ def _remove_internal_files(job_dir):
                 logger.warning("Failed to remove internal file %s: %s", path, error)
 
 
+def _sanitize_download_filename(raw_name, audio_format, fallback_name):
+    if not isinstance(raw_name, str):
+        return fallback_name
+    cleaned = raw_name.replace("\\", "/").split("/")[-1]
+    cleaned = FORBIDDEN_FILENAME_CHARS_RE.sub("", cleaned).strip(" .")
+    if cleaned.lower().endswith(f".{audio_format.lower()}"):
+        cleaned = cleaned[: -(len(audio_format) + 1)].strip(" .")
+    cleaned = cleaned[:150].strip(" .")
+    if not cleaned:
+        return fallback_name
+    candidate = f"{cleaned}.{audio_format}"
+    if candidate in INTERNAL_JOB_FILES:
+        return fallback_name
+    return candidate
+
+
+def _apply_custom_metadata(file_path, audio_format, custom_title=None, custom_artist=None):
+    title = custom_title.strip()[:250] if isinstance(custom_title, str) else ""
+    artist = custom_artist.strip()[:250] if isinstance(custom_artist, str) else ""
+    if not title and not artist:
+        return
+    try:
+        if audio_format == "mp3":
+            try:
+                tags = ID3(file_path)
+            except ID3NoHeaderError:
+                tags = ID3()
+            if title:
+                tags.setall("TIT2", [TIT2(encoding=3, text=title)])
+            if artist:
+                tags.setall("TPE1", [TPE1(encoding=3, text=artist)])
+            tags.save(file_path)
+        elif audio_format == "m4a":
+            tags = MP4(file_path)
+            if title:
+                tags["\xa9nam"] = [title]
+            if artist:
+                tags["\xa9ART"] = [artist]
+            tags.save()
+        elif audio_format == "flac":
+            tags = FLAC(file_path)
+            if title:
+                tags["title"] = title
+            if artist:
+                tags["artist"] = artist
+            tags.save()
+    except Exception as exc:
+        logger.warning("Failed to apply custom metadata to %s: %s", file_path, exc)
+
+
+def _save_cover_art(file_path, audio_format):
+    try:
+        if audio_format == "mp3":
+            return [f for k, f in ID3(file_path).items() if k.startswith("APIC")]
+        if audio_format == "m4a":
+            return list(MP4(file_path).get("covr") or [])
+        if audio_format == "flac":
+            return list(FLAC(file_path).pictures)
+    except Exception as exc:
+        logger.warning("Failed to read cover art from %s: %s", file_path, exc)
+    return None
+
+
+def _restore_cover_art(file_path, audio_format, art):
+    if not art:
+        return
+    try:
+        if audio_format == "mp3":
+            try:
+                tags = ID3(file_path)
+            except ID3NoHeaderError:
+                tags = ID3()
+            for frame in art:
+                tags.add(frame)
+            tags.save(file_path)
+        elif audio_format == "m4a":
+            tags = MP4(file_path)
+            tags["covr"] = art
+            tags.save()
+        elif audio_format == "flac":
+            tags = FLAC(file_path)
+            for pic in art:
+                tags.add_picture(pic)
+            tags.save()
+    except Exception as exc:
+        logger.warning("Failed to restore cover art to %s: %s", file_path, exc)
+
+
+def _trim_audio_file(file_path, job_dir, audio_format, quality, start_time, end_time, preserve_art):
+    clip_duration = end_time - start_time
+    if clip_duration <= 0:
+        raise RuntimeError("Invalid trim duration")
+
+    art = _save_cover_art(file_path, audio_format) if preserve_art else None
+    trimmed_path = os.path.join(job_dir, f".trimmed.{audio_format}")
+
+    if audio_format == "mp3":
+        codec_args = ["-c:a", "libmp3lame", "-b:a", f"{quality}k"]
+    elif audio_format == "m4a":
+        codec_args = ["-c:a", "aac", "-b:a", f"{quality}k", "-movflags", "+faststart"]
+    else:
+        codec_args = ["-c:a", "flac"]
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-ss",
+        str(start_time),
+        "-t",
+        str(clip_duration),
+        "-i",
+        file_path,
+        "-map",
+        "0:a:0",
+        "-map_metadata",
+        "0",
+        *codec_args,
+        trimmed_path,
+    ]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        if result.returncode != 0:
+            raise RuntimeError(f"ffmpeg trim failed: {result.stderr.strip()}")
+        if not os.path.isfile(trimmed_path) or os.path.getsize(trimmed_path) == 0:
+            raise RuntimeError("ffmpeg produced an empty trimmed file")
+        os.replace(trimmed_path, file_path)
+    finally:
+        if os.path.exists(trimmed_path):
+            try:
+                os.unlink(trimmed_path)
+            except OSError:
+                pass
+
+    if preserve_art and art:
+        _restore_cover_art(file_path, audio_format, art)
+
+
 def get_info(link, startTime, endTime, audio_format):
     if not validate_url(link) or audio_format not in ALLOWED_FORMATS:
-        return "", "", "", "", "", ERR_INVALID_OPTION, 0
+        return "", "", "", "", "", ERR_INVALID_OPTION, 0, None
 
     link = link.strip()
     if startTime < 0 or endTime < 0 or (endTime > 0 and startTime >= endTime):
-        return "", "", "", "", "", ERR_INVALID_TIMECODE, 0
+        return "", "", "", "", "", ERR_INVALID_TIMECODE, 0, None
     if endTime > 0 and (endTime - startTime) > MAX_TRIM_SECONDS:
-        return "", "", "", "", "", ERR_TRIM_TOO_LONG, 0
+        return "", "", "", "", "", ERR_TRIM_TOO_LONG, 0, None
 
     try:
         link = resolve_soundcloud_short_url(link)
     except Exception as exc:
         logger.warning("Failed to resolve short URL %s: %s", link, exc)
-        return "", "", "", "", "", ERR_UNSUPPORTED, 0
+        return "", "", "", "", "", ERR_UNSUPPORTED, 0, None
 
     os.makedirs(TEMP_ROOT, exist_ok=True)
     job_id = uuid.uuid4().hex
@@ -311,19 +455,19 @@ def get_info(link, startTime, endTime, audio_format):
             result = ydl.extract_info(link, download=False)
             if not isinstance(result, dict):
                 cleanup_job(job_id)
-                return "", "", "", "", "", ERR_UNSUPPORTED, 0
+                return "", "", "", "", "", ERR_UNSUPPORTED, 0, None
             if result.get("_type") in ("playlist", "multi_video") or "entries" in result:
                 cleanup_job(job_id)
-                return "", "", "", "", "", ERR_UNSUPPORTED, 0
+                return "", "", "", "", "", ERR_UNSUPPORTED, 0, None
             if result.get("is_live"):
                 cleanup_job(job_id)
-                return "", "", "", "", "", ERR_LIVE, 0
+                return "", "", "", "", "", ERR_LIVE, 0, None
 
             duration = result.get("duration")
             err, resolved_end = validate_timecodes(startTime, endTime, duration)
             if err != ERR_OK:
                 cleanup_job(job_id)
-                return "", "", "", "", "", err, 0
+                return "", "", "", "", "", err, 0, None
 
             thumbnail = result.get("thumbnail") or ""
             title = result.get("title") or ""
@@ -335,14 +479,24 @@ def get_info(link, startTime, endTime, audio_format):
             with open(info_path, "w", encoding="utf-8") as info_file:
                 json.dump(ydl.sanitize_info(result), info_file)
 
-        return thumbnail, title, author, filename, job_id, ERR_OK, resolved_end
+        return thumbnail, title, author, filename, job_id, ERR_OK, resolved_end, duration
     except Exception as exc:
         cleanup_job(job_id)
-        return "", "", "", "", "", _classify_error(exc), 0
+        return "", "", "", "", "", _classify_error(exc), 0, None
 
 
 def download_video(
-    link, selectedQuality, metadata, job_id, trim, startTime, endTime, audio_format
+    link,
+    selectedQuality,
+    metadata,
+    job_id,
+    trim,
+    startTime,
+    endTime,
+    audio_format,
+    custom_title=None,
+    custom_artist=None,
+    custom_filename=None,
 ):
     if (
         not validate_url(link)
@@ -407,11 +561,6 @@ def download_video(
     ydl_opts["postprocessors"] = postprocessors
     if metadata:
         ydl_opts["writethumbnail"] = True
-    if trim:
-        ydl_opts["download_ranges"] = download_range_func(
-            None, [(startTime, resolved_end)]
-        )
-        ydl_opts["force_keyframes_at_cuts"] = True
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -421,6 +570,42 @@ def download_video(
         if not output_path:
             cleanup_job(job_id)
             return ERR_UNSUPPORTED, ""
+        duration = info_dict.get("duration")
+        if trim and (
+            startTime > 0 or (duration is not None and resolved_end < duration)
+        ):
+            _trim_audio_file(
+                output_path,
+                job_dir,
+                audio_format,
+                selectedQuality,
+                startTime,
+                resolved_end,
+                preserve_art=metadata,
+            )
+        if metadata:
+            _apply_custom_metadata(
+                output_path,
+                audio_format,
+                custom_title=custom_title,
+                custom_artist=custom_artist,
+            )
+        target_filename = _sanitize_download_filename(
+            custom_filename, audio_format, actual_filename
+        )
+        if target_filename != actual_filename:
+            target_path = os.path.realpath(os.path.join(job_dir, target_filename))
+            if target_path.startswith(job_dir + os.sep):
+                try:
+                    os.replace(output_path, target_path)
+                    actual_filename = target_filename
+                except OSError as exc:
+                    logger.warning(
+                        "Failed to rename output file %s -> %s: %s",
+                        output_path,
+                        target_path,
+                        exc,
+                    )
         return ERR_OK, actual_filename
     except Exception as exc:
         cleanup_job(job_id)

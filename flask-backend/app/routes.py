@@ -123,9 +123,16 @@ def info():
     if not isinstance(audio_format, str) or audio_format not in youtube.ALLOWED_FORMATS:
         return jsonify({"error": "Error: Invalid audio format."}), 400
 
-    thumbnail, title, author, filename, rand_id, err, resolved_end = youtube.get_info(
-        url, start_time, end_time, audio_format
-    )
+    (
+        thumbnail,
+        title,
+        author,
+        filename,
+        rand_id,
+        err,
+        resolved_end,
+        duration,
+    ) = youtube.get_info(url, start_time, end_time, audio_format)
     if err == youtube.ERR_OK:
         return (
             jsonify(
@@ -136,6 +143,7 @@ def info():
                     "filename": filename,
                     "randID": rand_id,
                     "endTime": resolved_end,
+                    "duration": duration,
                 }
             ),
             200,
@@ -185,9 +193,22 @@ def download():
 
     metadata = bool(data.get("metadata", False))
     trim = bool(data.get("trim", False))
+    custom_title = data.get("customTitle") if isinstance(data.get("customTitle"), str) else None
+    custom_artist = data.get("customArtist") if isinstance(data.get("customArtist"), str) else None
+    custom_filename = data.get("customFilename") if isinstance(data.get("customFilename"), str) else None
 
     err, actual_filename = youtube.download_video(
-        url, str(quality), metadata, rand_id, trim, start_time, end_time, audio_format
+        url,
+        str(quality),
+        metadata,
+        rand_id,
+        trim,
+        start_time,
+        end_time,
+        audio_format,
+        custom_title=custom_title,
+        custom_artist=custom_artist,
+        custom_filename=custom_filename,
     )
     if err == youtube.ERR_OK:
         return jsonify({"filename": actual_filename, "randID": rand_id}), 200

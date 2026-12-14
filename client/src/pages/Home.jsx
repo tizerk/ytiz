@@ -62,17 +62,19 @@ function Home(props) {
       transition={{ duration: 0.15, ease: "easeInOut" }}
       className="flex h-full w-full flex-col items-center justify-center"
     >
-      <motion.h1
+      <motion.div
         key="animation-on-state"
         variants={variants}
         animate={animate ? "hide" : "show"}
-        className="z-0 mb-4 select-none bg-gradient-to-b from-text to-text_fade bg-clip-text text-center font-nunito text-5xl font-extrabold text-transparent"
+        className="z-0 mb-4 select-none text-center font-nunito"
       >
-        YTIZ
-        <p className="z-0 mt-1 select-none bg-gradient-to-b from-text to-text_fade bg-clip-text text-center font-nunito text-base font-semibold text-transparent opacity-60">
+        <h1 className="bg-gradient-to-b from-text to-text_fade bg-clip-text text-5xl font-extrabold text-transparent">
+          YTIZ
+        </h1>
+        <p className="mt-1 bg-gradient-to-b from-text to-text_fade bg-clip-text text-base font-semibold text-transparent opacity-60">
           MP3 Converter for SoundCloud | BandCamp | Twitter | TikTok
         </p>
-      </motion.h1>
+      </motion.div>
       <LinkInput
         colorTheme={props.colorTheme}
         className="z-10"
