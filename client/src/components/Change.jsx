@@ -1,17 +1,32 @@
-function Change(props) {
+function Change({ header, features }) {
+  const match = header.match(/^Release\s+([\d.]+)\s*-\s*(.+)$/);
+  const version = match ? `v${match[1]}` : null;
+  const date = match ? match[2] : header;
+
   return (
-    <div>
-      <h3 className="mb-3 ml-1 text-sm font-semibold min-[420px]:text-sm min-[420px]:font-semibold sm:ml-5 sm:text-2xl">
-        {props.header}
+    <article className="mb-8 last:mb-1">
+      <h3 className="mb-2.5 flex flex-wrap items-baseline gap-2.5">
+        {version ? (
+          <>
+            <span className="text-base font-bold tracking-tight text-text sm:text-xl">
+              {version}
+            </span>
+            <span className="text-xs font-medium text-slate-400 sm:text-sm">
+              {date}
+            </span>
+          </>
+        ) : (
+          <span className="text-base font-bold text-text sm:text-xl">
+            {header}
+          </span>
+        )}
       </h3>
-      <ul className="mb-10 ml-5 list-disc text-sm sm:text-base">
-        {props.features.map((feature, index) => (
-          <li className="mb-2" key={index}>
-            {feature}
-          </li>
+      <ul className="ml-5 list-disc space-y-1.5 text-sm leading-relaxed text-slate-200 sm:text-base">
+        {features.map((feature, index) => (
+          <li key={index}>{feature}</li>
         ))}
       </ul>
-    </div>
+    </article>
   );
 }
 

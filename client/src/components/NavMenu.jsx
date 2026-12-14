@@ -5,6 +5,14 @@ import {
 } from "@/components/ui/navigation-menu";
 import { Link } from "react-router-dom";
 import { useRef, useEffect } from "react";
+import { motion } from "framer-motion";
+
+const NAV_ITEMS = [
+  { to: "/", label: "Home" },
+  { to: "/changelog", label: "Changelog" },
+  { to: "/faq", label: "FAQ" },
+  { to: "/socials", label: "Socials" },
+];
 
 function NavMenu(props) {
   const NavBar = useRef();
@@ -46,26 +54,28 @@ function NavMenu(props) {
         className={`pointer-events-none absolute inset-0 select-none rounded-3xl border-2 ${props.colorTheme === "violet" ? "border-violet-400" : props.colorTheme === "blue" ? "border-blue-400" : props.colorTheme === "green" ? "border-green-400" : props.colorTheme === "rose" ? "border-rose-400" : "border-orange-400"} outline-none`}
       />
       <NavigationMenuList className="gap-2 text-lg">
-        <NavigationMenuItem
-          className={`px-5 py-2 transition delay-0 duration-500 hover:text-text ${props.location == "/" ? "rounded-3xl bg-gradient-radial from-gray-500 text-text" : " text-slate-300 hover:drop-shadow-glow"}`}
-        >
-          <Link to="/">Home</Link>
-        </NavigationMenuItem>
-        <NavigationMenuItem
-          className={`px-5 py-2 transition delay-0 duration-500 hover:text-text ${props.location == "/changelog" ? "rounded-3xl bg-gradient-radial from-gray-500 text-text" : " text-slate-300 hover:drop-shadow-glow "}`}
-        >
-          <Link to="/changelog">Changelog</Link>
-        </NavigationMenuItem>
-        <NavigationMenuItem
-          className={`px-5 py-2 transition delay-0 duration-500 hover:text-text ${props.location == "/faq" ? "rounded-3xl bg-gradient-radial from-gray-500 text-text" : " text-slate-300 hover:drop-shadow-glow "}`}
-        >
-          <Link to="/faq">FAQ</Link>
-        </NavigationMenuItem>
-        <NavigationMenuItem
-          className={`px-5 py-2 transition delay-0 duration-500 hover:text-text ${props.location == "/socials" ? "rounded-3xl bg-gradient-radial from-gray-500 text-text" : " text-slate-300 hover:drop-shadow-glow "}`}
-        >
-          <Link to="/socials">Socials</Link>
-        </NavigationMenuItem>
+        {NAV_ITEMS.map((item) => {
+          const isActive = props.location == item.to;
+          return (
+            <NavigationMenuItem
+              key={item.to}
+              className={`relative px-5 py-2 transition delay-0 duration-500 hover:text-text ${
+                isActive ? "text-text" : "text-slate-300 hover:drop-shadow-glow"
+              }`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="active-nav-pill"
+                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  className="pointer-events-none absolute inset-0 -z-10 rounded-3xl bg-gradient-radial from-gray-500"
+                />
+              )}
+              <Link className="relative z-10" to={item.to}>
+                {item.label}
+              </Link>
+            </NavigationMenuItem>
+          );
+        })}
       </NavigationMenuList>
     </NavigationMenu>
   );

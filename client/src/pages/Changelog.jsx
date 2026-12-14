@@ -9,17 +9,13 @@ function Changelog() {
       animate={{ opacity: "100%", scale: "100%" }}
       exit={{ opacity: "0%", scale: "98%" }}
       transition={{ duration: 0.15, ease: "easeInOut" }}
-      className="flex h-full w-full flex-col items-center justify-center"
+      className="flex h-full w-full flex-col items-center justify-center px-4"
     >
-      <h1 className="absolute top-[18%] select-none text-center text-4xl font-semibold text-text ">
+      <h1 className="mb-6 select-none text-center text-4xl font-semibold text-text">
         Changelog
       </h1>
-      <motion.div
-        whileHover={{ scale: 1.1 }}
-        transition={{ type: "tween", duration: ".15", ease: "easeInOut" }}
-        className="relative mt-24 flex w-[85%] max-w-[500px] justify-center text-text hover:cursor-pointer min-[425px]:w-[75%] md:w-[50%]"
-      >
-        <ScrollArea className="h-full max-h-[400px] w-full max-w-[500px] rounded-xl bg-slate-700 bg-opacity-40 from-violet-800 to-slate-950 p-8 backdrop-blur-sm">
+      <div className="relative flex w-[92%] max-w-2xl justify-center text-text">
+        <ScrollArea className="h-[min(60svh,520px)] w-full rounded-xl bg-slate-700 bg-opacity-40 p-6 backdrop-blur-sm sm:p-8">
         <Change
             header="Release 4.0.0 - December 17th, 2026"
             features={[
@@ -27,7 +23,14 @@ function Changelog() {
               "Moved Trim Download into the preview card with a trim slider for ease of use",
               "Fixed an issue where SoundCloud HLS streams could not be trimmed",
               "The quality picker is now disabled when the selected format is FLAC",
-              "Added inline hints for unsupported links",
+              "Added a clarifying note about FLAC audio quality in the FAQ",
+              "Added hints below the URL input bar for unsupported links",
+              "UI overhaul:",
+              " - Made minor visual tweaks to the Socials cards and FAQ accordion",
+              " - Widened the Changelog container and updated the version headers",
+              " - Updated the active tab indicator to slide around the navbar",
+              " - Added short descriptions under each settings option",
+              " - Adjusted rounding for URL input bar and submit button"
             ]}
           />
         <Change
@@ -381,7 +384,7 @@ function Changelog() {
             features={["YTiz is Out!"]}
           />
         </ScrollArea>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }

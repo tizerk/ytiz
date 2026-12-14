@@ -57,7 +57,7 @@ function DownloadPreview(props) {
   return (
     <div
       ref={cardRef}
-      className="relative mb-5 flex flex-col items-center justify-center rounded-3xl border-none bg-slate-600 bg-opacity-25 p-4 backdrop-blur-sm"
+      className="relative mb-5 overflow-hidden rounded-3xl border-none bg-slate-600 bg-opacity-25 p-5 backdrop-blur-sm sm:p-6"
     >
       <div
         aria-hidden="true"
@@ -69,124 +69,143 @@ function DownloadPreview(props) {
         className={`pointer-events-none absolute inset-0 z-0 select-none rounded-3xl border-2 ${borderClass} outline-none`}
       />
 
-      <div className="relative z-10 flex w-full flex-col items-center">
-        <div className="relative mb-3 flex flex-col items-center">
-          {props.thumbnail && props.thumbnail !== "#" && (
-            <img
-              className="h-28 select-none rounded-2xl object-cover shadow-md min-[460px]:h-32 sm:h-36"
-              src={props.thumbnail}
-              alt={
-                safeTitle ? `Cover art for ${safeTitle}` : "Download Thumbnail"
-              }
-            />
-          )}
-          {formattedDuration && (
-            <span
-              aria-label={`Duration ${formattedDuration}`}
-              className="mt-2 rounded-full border border-white/10 bg-slate-600/30 px-2.5 py-0.5 text-xs font-bold tracking-wide text-text/90 backdrop-blur-sm"
-            >
-              {formattedDuration}
-            </span>
-          )}
-        </div>
-
-        <div className="grid w-full gap-2 text-left">
-          <div>
-            <Label
-              htmlFor="edit-title"
-              className="ml-1 text-xs font-bold text-text/75"
-            >
-              Title tag
-            </Label>
-            <Input
-              id="edit-title"
-              type="text"
-              value={props.editTitle}
-              maxLength={250}
-              disabled={!props.metadata || props.downloading}
-              onChange={(e) => props.onTitleChange(e.target.value)}
-              placeholder={safeTitle || "Track title"}
-              className="mt-0.5 h-9 rounded-xl border border-white/10 bg-slate-600/25 text-sm font-semibold text-text backdrop-blur-sm placeholder:text-slate-400 focus:bg-slate-500/30"
-            />
-          </div>
-          <div>
-            <Label
-              htmlFor="edit-artist"
-              className="ml-1 text-xs font-bold text-text/75"
-            >
-              Artist tag
-            </Label>
-            <Input
-              id="edit-artist"
-              type="text"
-              value={props.editAuthor}
-              maxLength={250}
-              disabled={!props.metadata || props.downloading}
-              onChange={(e) => props.onAuthorChange(e.target.value)}
-              placeholder={safeAuthor || "Artist"}
-              className="mt-0.5 h-9 rounded-xl border border-white/10 bg-slate-600/25 text-sm font-semibold text-text backdrop-blur-sm placeholder:text-slate-400 focus:bg-slate-500/30"
-            />
-          </div>
-          {!props.metadata && (
-            <p className="ml-1 text-xs text-slate-400">
-              Enable Embed Metadata in Settings to edit title and artist tags.
-            </p>
-          )}
-          <div>
-            <Label
-              htmlFor="edit-filename"
-              className="ml-1 text-xs font-bold text-text/75"
-            >
-              Filename
-            </Label>
-            <div className="mt-0.5 flex items-center gap-1.5">
-              <Input
-                id="edit-filename"
-                type="text"
-                value={props.editFilename}
-                maxLength={150}
-                disabled={props.downloading}
-                onChange={(e) => props.onFilenameChange(e.target.value)}
-                placeholder="audio"
-                className="h-9 rounded-xl border border-white/10 bg-slate-600/25 text-sm font-semibold text-text backdrop-blur-sm placeholder:text-slate-400 focus:bg-slate-500/30"
-              />
-              <span className="shrink-0 rounded-lg border border-white/10 bg-slate-600/30 px-2.5 py-2 text-xs font-bold text-text/80 backdrop-blur-sm">
-                .{props.format}
-              </span>
-            </div>
-          </div>
-          {typeof props.duration === "number" && props.duration >= 2 && (
-            <div className="pt-1">
-              <div className="flex items-center justify-between">
-                <Label
-                  htmlFor="preview-trim-toggle"
-                  className="ml-1 cursor-pointer text-xs font-bold text-text/80"
-                >
-                  Trim Download
-                </Label>
-                <ToggleSwitch
-                  colorTheme={props.colorTheme}
-                  label=""
-                  id="preview-trim-toggle"
-                  checked={props.trim}
-                  onCheckedChange={props.onTrimToggle}
+      <div className="relative z-10 flex w-full flex-col gap-5">
+        <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+          {/* Cover art with subtle album-cover glow */}
+          <div className="relative shrink-0">
+            {props.thumbnail && props.thumbnail !== "#" ? (
+              <>
+                <img
+                  aria-hidden="true"
+                  src={props.thumbnail}
+                  alt=""
+                  className="pointer-events-none absolute inset-0 -z-10 h-36 w-36 scale-110 select-none rounded-2xl object-cover opacity-55 blur-2xl sm:h-40 sm:w-40"
                 />
+                <img
+                  className="relative h-36 w-36 select-none rounded-2xl border border-white/10 object-cover shadow-lg sm:h-40 sm:w-40"
+                  src={props.thumbnail}
+                  alt={
+                    safeTitle
+                      ? `Cover art for ${safeTitle}`
+                      : "Download Thumbnail"
+                  }
+                />
+              </>
+            ) : (
+              <div className="flex h-36 w-36 items-center justify-center rounded-2xl border border-white/10 bg-slate-600/30 text-xs font-semibold text-slate-400 sm:h-40 sm:w-40">
+                No cover
               </div>
-              {props.trim && (
-                <TrimSlider
-                  duration={props.duration}
-                  startSeconds={props.startSeconds}
-                  endSeconds={props.endSeconds}
-                  onChange={props.onTrimChange}
-                  colorTheme={props.colorTheme}
-                  disabled={props.downloading}
-                />
-              )}
+            )}
+            {formattedDuration && (
+              <span
+                aria-label={`Duration ${formattedDuration}`}
+                className="absolute bottom-2 right-2 rounded-md border border-white/15 bg-black/75 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-text backdrop-blur-sm"
+              >
+                {formattedDuration}
+              </span>
+            )}
+          </div>
+
+          {/* Metadata & filename fields */}
+          <div className="grid w-full flex-1 gap-2.5 text-left">
+            <div>
+              <Label
+                htmlFor="edit-title"
+                className="ml-1 text-xs font-bold text-text/75"
+              >
+                Title tag
+              </Label>
+              <Input
+                id="edit-title"
+                type="text"
+                value={props.editTitle}
+                maxLength={250}
+                disabled={!props.metadata || props.downloading}
+                onChange={(e) => props.onTitleChange(e.target.value)}
+                placeholder={safeTitle || "Track title"}
+                className="mt-0.5 h-9 rounded-xl border border-white/10 bg-slate-600/25 text-sm font-semibold text-text backdrop-blur-sm placeholder:text-slate-400 focus:bg-slate-500/30"
+              />
             </div>
-          )}
+            <div>
+              <Label
+                htmlFor="edit-artist"
+                className="ml-1 text-xs font-bold text-text/75"
+              >
+                Artist tag
+              </Label>
+              <Input
+                id="edit-artist"
+                type="text"
+                value={props.editAuthor}
+                maxLength={250}
+                disabled={!props.metadata || props.downloading}
+                onChange={(e) => props.onAuthorChange(e.target.value)}
+                placeholder={safeAuthor || "Artist"}
+                className="mt-0.5 h-9 rounded-xl border border-white/10 bg-slate-600/25 text-sm font-semibold text-text backdrop-blur-sm placeholder:text-slate-400 focus:bg-slate-500/30"
+              />
+            </div>
+            {!props.metadata && (
+              <p className="ml-1 text-xs text-slate-400">
+                Enable Embed Metadata in Settings to edit title and artist tags.
+              </p>
+            )}
+            <div>
+              <Label
+                htmlFor="edit-filename"
+                className="ml-1 text-xs font-bold text-text/75"
+              >
+                Filename
+              </Label>
+              <div className="mt-0.5 flex items-center gap-1.5">
+                <Input
+                  id="edit-filename"
+                  type="text"
+                  value={props.editFilename}
+                  maxLength={150}
+                  disabled={props.downloading}
+                  onChange={(e) => props.onFilenameChange(e.target.value)}
+                  placeholder="audio"
+                  className="h-9 rounded-xl border border-white/10 bg-slate-600/25 text-sm font-semibold text-text backdrop-blur-sm placeholder:text-slate-400 focus:bg-slate-500/30"
+                />
+                <span className="shrink-0 rounded-lg border border-white/10 bg-slate-600/30 px-2.5 py-2 text-xs font-bold text-text/80 backdrop-blur-sm">
+                  .{props.format}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="mt-4 flex w-full items-center justify-center gap-2">
+        {typeof props.duration === "number" && props.duration >= 2 && (
+          <div className="border-t border-white/10 pt-3.5">
+            <div className="flex items-center justify-between">
+              <Label
+                htmlFor="preview-trim-toggle"
+                className="ml-1 cursor-pointer text-xs font-bold text-text/80"
+              >
+                Trim Download
+              </Label>
+              <ToggleSwitch
+                colorTheme={props.colorTheme}
+                label=""
+                id="preview-trim-toggle"
+                checked={props.trim}
+                onCheckedChange={props.onTrimToggle}
+              />
+            </div>
+            {props.trim && (
+              <TrimSlider
+                duration={props.duration}
+                startSeconds={props.startSeconds}
+                endSeconds={props.endSeconds}
+                onChange={props.onTrimChange}
+                colorTheme={props.colorTheme}
+                disabled={props.downloading}
+              />
+            )}
+          </div>
+        )}
+
+        <div className="flex w-full items-center justify-center gap-2">
           <Button
             type="button"
             variant="ghost"

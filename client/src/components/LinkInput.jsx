@@ -579,7 +579,7 @@ function LinkInput(props) {
   };
   return (
     <>
-      <div className="w-[85%] sm:w-[70%] md:w-[55%] lg:w-[40%]">
+      <div className="w-[90%] max-w-2xl sm:w-[75%] md:w-[64%] lg:w-[48%]">
         <AnimatePresence>
           {infoProcessed && (
             <motion.div
@@ -624,7 +624,7 @@ function LinkInput(props) {
           ref={inputContainer}
         >
           <Input
-            className="mb-2 rounded-full border-none bg-slate-600 bg-opacity-25 py-9 pl-10 pr-20 text-xl font-bold text-text outline-none backdrop-blur-sm placeholder:font-bold focus:bg-slate-500 focus:bg-opacity-30 focus:outline-none focus:placeholder:text-slate-400 sm:pr-44"
+            className="mb-2 rounded-3xl border-none bg-slate-600 bg-opacity-25 py-9 pl-10 pr-20 text-xl font-bold text-text outline-none backdrop-blur-sm placeholder:font-bold focus:bg-slate-500 focus:bg-opacity-30 focus:outline-none focus:placeholder:text-slate-400 sm:pr-44"
             type="url"
             id="url"
             name="url"
@@ -653,7 +653,7 @@ function LinkInput(props) {
               )`,
             }}
             id="fakeInput"
-            className={`pointer-events-none absolute mb-2 select-none rounded-full border-2 ${props.colorTheme === "violet" ? "border-violet-400" : props.colorTheme === "blue" ? "border-blue-400" : props.colorTheme === "green" ? "border-green-400" : props.colorTheme === "rose" ? "border-rose-400" : "border-orange-400"} bg-transparent py-9 pl-10 pr-20 text-xl font-bold text-transparent outline-none sm:pr-44`}
+            className={`pointer-events-none absolute mb-2 select-none rounded-3xl border-2 ${props.colorTheme === "violet" ? "border-violet-400" : props.colorTheme === "blue" ? "border-blue-400" : props.colorTheme === "green" ? "border-green-400" : props.colorTheme === "rose" ? "border-rose-400" : "border-orange-400"} bg-transparent py-9 pl-10 pr-20 text-xl font-bold text-transparent outline-none sm:pr-44`}
             disabled={download || infoProcessed}
           />
           <AnimatePresence>
@@ -679,7 +679,7 @@ function LinkInput(props) {
             )}
           </AnimatePresence>
           <Button
-            className="absolute right-4 mb-2 aspect-auto h-[50px] w-[50px] rounded-full border-[3px] border-text bg-transparent transition-all delay-0 duration-200 ease-out hover:drop-shadow-heavy_glow"
+            className="absolute right-4 mb-2 aspect-auto h-[50px] w-[50px] rounded-2xl border-[3px] border-text bg-transparent transition-all delay-0 duration-200 ease-out hover:drop-shadow-heavy_glow"
             variant="default"
             size="icon"
             aria-label="Fetch audio info"
@@ -859,12 +859,17 @@ function LinkInput(props) {
                     </div>
                     <div className="mb-4 flex flex-row items-center justify-between">
                       <Popover open={openQuality && !flac} onOpenChange={setOpenQuality}>
-                        <Label
-                          htmlFor="qualityPopover"
-                          className="bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
-                        >
-                          Quality
-                        </Label>
+                        <div className="text-left">
+                          <Label
+                            htmlFor="qualityPopover"
+                            className="bg-text bg-clip-text text-base font-extrabold text-transparent"
+                          >
+                            Quality
+                          </Label>
+                          <p className="text-xs font-medium text-slate-400">
+                            {"Target output bitrate"}
+                          </p>
+                        </div>
                         <PopoverTrigger
                           className="border-[3px] bg-input_bot text-text hover:bg-input_top hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
                           asChild
@@ -877,7 +882,7 @@ function LinkInput(props) {
                             disabled={flac}
                             aria-expanded={openQuality && !flac}
                           >
-                            {flac ? "Lossless" : selectedQuality + "kbps"}
+                            {flac ? "---" : selectedQuality + "kbps"}
                             <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                           </Button>
                         </PopoverTrigger>
@@ -905,16 +910,20 @@ function LinkInput(props) {
                       </Popover>
                     </div>
                     <div className="flex w-full flex-col items-center gap-5">
-                      <div className="flex w-full flex-row justify-between">
+                      <div className="mb-1 h-[.1px] w-full bg-text opacity-30"></div>
+                      <div className="flex w-full flex-row items-center justify-between">
                         <TooltipProvider>
                           <Tooltip delayDuration={500}>
-                            <TooltipTrigger className="text-text">
+                            <TooltipTrigger className="text-left text-text">
                               <Label
-                                className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
+                                className="cursor-pointer bg-text bg-clip-text text-base font-extrabold text-transparent"
                                 htmlFor="metadata-toggle"
                               >
                                 Embed Metadata
                               </Label>
+                              <p className="text-xs font-medium text-slate-400">
+                                Title, artist, and cover artwork
+                              </p>
                             </TooltipTrigger>
                             <ToggleSwitch
                               colorTheme={props.colorTheme}
@@ -938,17 +947,19 @@ function LinkInput(props) {
                           </Tooltip>
                         </TooltipProvider>
                       </div>
-                      <div className="mb-2 h-[.1px] w-full bg-text opacity-30"></div>
-                      <div className="flex w-full flex-row justify-between">
+                      <div className="flex w-full flex-row items-center justify-between">
                         <TooltipProvider>
                           <Tooltip delayDuration={500}>
-                            <TooltipTrigger className="text-text">
+                            <TooltipTrigger className="text-left text-text">
                               <Label
-                                className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
+                                className="cursor-pointer bg-text bg-clip-text text-base font-extrabold text-transparent"
                                 htmlFor="sound-toggle"
                               >
                                 Sound Alerts
                               </Label>
+                              <p className="text-xs font-medium text-slate-400">
+                                Play chime on finish or error
+                              </p>
                             </TooltipTrigger>
                             <ToggleSwitch
                               colorTheme={props.colorTheme}
@@ -972,16 +983,19 @@ function LinkInput(props) {
                           </Tooltip>
                         </TooltipProvider>
                       </div>
-                      <div className="flex w-full flex-row justify-between">
+                      <div className="flex w-full flex-row items-center justify-between">
                         <TooltipProvider>
                           <Tooltip delayDuration={500}>
-                            <TooltipTrigger className="text-text">
+                            <TooltipTrigger className="text-left text-text">
                               <Label
-                                className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
+                                className="cursor-pointer bg-text bg-clip-text text-base font-extrabold text-transparent"
                                 htmlFor="notif-toggle"
                               >
                                 Browser Notifications
                               </Label>
+                              <p className="text-xs font-medium text-slate-400">
+                                System alert when finished
+                              </p>
                             </TooltipTrigger>
                             <ToggleSwitch
                               colorTheme={props.colorTheme}
@@ -1091,14 +1105,19 @@ function LinkInput(props) {
                         FLAC
                       </Toggle>
                     </div>
-                    <div className="mb-8 flex flex-row items-center justify-between">
+                    <div className="mb-6 flex flex-row items-center justify-between">
                       <Popover open={openQuality && !flac} onOpenChange={setOpenQuality}>
-                        <Label
-                          htmlFor="qualityPopover"
-                          className="bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
-                        >
-                          Quality
-                        </Label>
+                        <div className="text-left">
+                          <Label
+                            htmlFor="qualityPopover"
+                            className="bg-text bg-clip-text text-base font-extrabold text-transparent"
+                          >
+                            Quality
+                          </Label>
+                          <p className="text-xs font-medium text-slate-400">
+                            {flac ? "Lossless source output" : "Target bitrate"}
+                          </p>
+                        </div>
                         <PopoverTrigger
                           className="border-[3px] bg-input_bot text-text hover:bg-gray-400 hover:bg-opacity-35 hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
                           asChild
@@ -1138,16 +1157,20 @@ function LinkInput(props) {
                         </PopoverContent>
                       </Popover>
                     </div>
-                    <div className="flex flex-row items-center justify-between">
+                    <div className="mb-6 h-[.1px] w-full bg-text opacity-30"></div>
+                    <div className="mb-6 flex flex-row items-center justify-between">
                       <TooltipProvider>
                         <Tooltip delayDuration={500}>
-                          <TooltipTrigger className="text-text">
+                          <TooltipTrigger className="text-left text-text">
                             <Label
-                              className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
+                              className="cursor-pointer bg-text bg-clip-text text-base font-extrabold text-transparent"
                               htmlFor="metadata-toggle"
                             >
                               Embed Metadata
                             </Label>
+                            <p className="text-xs font-medium text-slate-400">
+                              Title, artist, and cover artwork
+                            </p>
                           </TooltipTrigger>
                           <ToggleSwitch
                             colorTheme={props.colorTheme}
@@ -1159,17 +1182,19 @@ function LinkInput(props) {
                         </Tooltip>
                       </TooltipProvider>
                     </div>
-                    <div className="mb-8 mt-6 h-[.1px] w-full bg-text opacity-30"></div>
-                    <div className="mb-8 flex w-full flex-row justify-between">
+                    <div className="mb-6 flex w-full flex-row items-center justify-between">
                       <TooltipProvider>
                         <Tooltip delayDuration={500}>
-                          <TooltipTrigger className="text-text">
+                          <TooltipTrigger className="text-left text-text">
                             <Label
-                              className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
+                              className="cursor-pointer bg-text bg-clip-text text-base font-extrabold text-transparent"
                               htmlFor="sound-toggle"
                             >
                               Sound Alerts
                             </Label>
+                            <p className="text-xs font-medium text-slate-400">
+                              Play chime on finish or error
+                            </p>
                           </TooltipTrigger>
                           <ToggleSwitch
                             colorTheme={props.colorTheme}
@@ -1181,16 +1206,19 @@ function LinkInput(props) {
                         </Tooltip>
                       </TooltipProvider>
                     </div>
-                    <div className="mb-4 flex w-full flex-row justify-between">
+                    <div className="mb-4 flex w-full flex-row items-center justify-between">
                       <TooltipProvider>
                         <Tooltip delayDuration={500}>
-                          <TooltipTrigger className="text-text">
+                          <TooltipTrigger className="text-left text-text">
                             <Label
-                              className="cursor-pointer bg-text bg-clip-text text-center text-base font-extrabold text-transparent"
+                              className="cursor-pointer bg-text bg-clip-text text-base font-extrabold text-transparent"
                               htmlFor="notif-toggle"
                             >
                               Browser Notifications
                             </Label>
+                            <p className="text-xs font-medium text-slate-400">
+                              System alert when finished
+                            </p>
                           </TooltipTrigger>
                           <ToggleSwitch
                             colorTheme={props.colorTheme}
