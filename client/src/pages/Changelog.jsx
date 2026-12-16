@@ -17,7 +17,7 @@ function Changelog() {
       <div className="relative flex w-[92%] max-w-2xl justify-center text-text">
         <ScrollArea className="h-[min(60svh,520px)] w-full rounded-xl bg-slate-700 bg-opacity-40 p-6 backdrop-blur-sm sm:p-8">
         <Change
-            header="Release 4.0.0 - December 17th, 2026"
+            header="Release 4.0.0 - December 16th, 2026"
             features={[
               "Added a new download preview card with track duration display + editable title/artist metadata and filename",
               "Moved Trim Download into the preview card with a trim slider for ease of use",
