@@ -121,7 +121,6 @@ const qualities = [
 ];
 
 function LinkInput(props) {
-  const fetchMachineID = Math.floor(Math.random() * 10);
   const fetchMachineURLS = [
     import.meta.env.VITE_m1,
     import.meta.env.VITE_m2,
@@ -131,7 +130,8 @@ function LinkInput(props) {
     import.meta.env.VITE_m6,
     import.meta.env.VITE_m7,
     import.meta.env.VITE_m8,
-  ];
+  ].filter(Boolean);
+  const fetchMachineID = Math.floor(Math.random() * fetchMachineURLS.length);
   const fetchURL = fetchMachineURLS[fetchMachineID];
   const [link, setLink] = useState("");
   const detectedPlatform = detectPlatform(link);
